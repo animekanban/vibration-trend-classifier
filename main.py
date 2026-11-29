@@ -25,9 +25,23 @@ def tail_insufficient(act):
     if cnt<2 or cnt>5 or i<0: return False
     mid=(act[i][0]+act[i+1][0])/2
     return act[-1][0]-mid < 7 or act[-1][0]-act[i+1][0] < 14
+def _step_fast(act, cand):
+    n=len(act); S1=[0.0]*(n+1); S2=[0.0]*(n+1); LG=[0.0]*(n+1)
+    for i,(t,v) in enumerate(act):
+        iv=1.0/v; S1[i+1]=S1[i]+iv; S2[i+1]=S2[i]+iv*iv; LG[i+1]=LG[i]+log10(v)
+    cset=set(cand); best=None
+    for k in range(n):
+        if act[k][0] not in cset: continue
+        if k<6 or n-k<7: continue
+        c1=10**(LG[k]/k); c2=10**((LG[n]-LG[k])/(n-k))
+        if c2<=c1: continue
+        err=c1*c1*S2[k]-2*c1*S1[k]+k + c2*c2*(S2[n]-S2[k])-2*c2*(S1[n]-S1[k])+(n-k)
+        if best is None or err<best[0]: best=(err,act[k][0])
+    return best[1] if best else cand[0]
 def step_onset(act, groups, cg):
     t0=groups[max(0,cg-1)][0]; t1=groups[min(len(groups)-1,cg+1)][0]
     cand=[t for t,_ in act if t0-10<=t<=t1+10] or [t for t,_ in act]
+    if len(cand)>400: return _step_fast(act, cand)
     best=None
     for onset in cand:
         pre=[v for t,v in act if t<onset]; post=[v for t,v in act if t>=onset]
@@ -37,9 +51,33 @@ def step_onset(act, groups, cg):
         err=sum(((c1-v)/v)**2 for v in pre)+sum(((c2-v)/v)**2 for v in post)
         if best is None or err<best[0]: best=(err,onset)
     return best[1] if best else cand[0]
+def _rise_fast(act, cand):
+    n=len(act); S1=[0.0]*(n+1); S2=[0.0]*(n+1); LG=[0.0]*(n+1); B=[0.0]*(n+1); C=[0.0]*(n+1); E=[0.0]*(n+1)
+    for i,(t,v) in enumerate(act):
+        iv=1.0/v; w=iv*iv
+        S1[i+1]=S1[i]+iv; S2[i+1]=S2[i]+w; LG[i+1]=LG[i]+log10(v)
+        B[i+1]=B[i]+t*w; C[i+1]=C[i]+t*t*w; E[i+1]=E[i]+t*iv
+    cset=set(cand); best=None
+    for k in range(n):
+        o=act[k][0]
+        if o not in cset: continue
+        if k<6 or n-k<7: continue
+        c=10**(LG[k]/k)
+        A=S2[n]-S2[k]; Bv=B[n]-B[k]; Cv=C[n]-C[k]; D=S1[n]-S1[k]; Ev=E[n]-E[k]
+        Bd=Bv-o*A; Cd=Cv-2*o*Bv+o*o*A; Ed=Ev-o*D
+        num=(Ev-c*Bv)-o*(D-c*A); den=Cd
+        if den<=0: continue
+        sl=num/den
+        if sl<=0: continue
+        errp=c*c*S2[k]-2*c*S1[k]+k
+        errq=c*c*A+2*c*sl*Bd+sl*sl*Cd-2*c*D-2*sl*Ed+(n-k)
+        err=errp+errq
+        if best is None or err<best[0]: best=(err,o)
+    return best[1] if best else _step_fast(act, cand)
 def rise_onset(act, groups, cg):
     t0=groups[max(0,cg-1)][0]; t1=groups[min(len(groups)-1,cg+1)][0]
     cand=[t for t,_ in act if t0-25<=t<=t1+25] or [t for t,_ in act]
+    if len(cand)>400: return _rise_fast(act, cand)
     best=None
     for onset in cand:
         pre=[v for t,v in act if t<onset]; post=[(t,v) for t,v in act if t>=onset]

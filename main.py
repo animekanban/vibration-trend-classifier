@@ -1,7 +1,8 @@
 import json, math, os, statistics
+log10=math.log10
 def med(x): return statistics.median(x)
 def floor_threshold(ts, vs):
-    s=sorted(vs); logs=[math.log10(v) for v in s if v>0]
+    s=sorted(vs); logs=[log10(v) for v in s if v>0]
     if len(logs)<4: return None
     gaps=sorted([(logs[j+1]-logs[j], s[j], s[j+1]) for j in range(len(logs)-1)], reverse=True)
     for g,a,b in gaps:
@@ -17,9 +18,9 @@ def floor_threshold(ts, vs):
     return None
 def tail_insufficient(act):
     n=len(act); cut=int(n*0.7)
-    base=med([math.log10(v) for _,v in act[:cut]])
+    base=med([log10(v) for _,v in act[:cut]])
     i=n-1; cnt=0
-    while i>=0 and math.log10(act[i][1]) > base+0.12:
+    while i>=0 and log10(act[i][1]) > base+0.12:
         cnt+=1; i-=1
     if cnt<2 or cnt>5 or i<0: return False
     mid=(act[i][0]+act[i+1][0])/2
@@ -63,7 +64,7 @@ def solve(ts, vs):
     act=[(t,v) for t,v in zip(ts,vs) if thr is None or v>=thr]
     if len(act)<15 or act[-1][0]-act[0][0]<14:
         return {"label":"insufficient_data","onset_time":None}
-    ly=[math.log10(v) for _,v in act]; keep=[]
+    ly=[log10(v) for _,v in act]; keep=[]
     for i in range(len(act)):
         if i<3 or i>=len(act)-3: keep.append(act[i]); continue
         lo=max(0,i-3); hi=min(len(act),i+4)
@@ -74,7 +75,7 @@ def solve(ts, vs):
     G=10; groups=[]
     for gi in range(G):
         grp=act[gi*len(act)//G:(gi+1)*len(act)//G]
-        if grp: groups.append((med([t for t,_ in grp]), med([math.log10(v) for _,v in grp]), grp))
+        if grp: groups.append((med([t for t,_ in grp]), med([log10(v) for _,v in grp]), grp))
     m=[g[1] for g in groups]; tt=[g[0] for g in groups]
     M0=med(m); sse0=sum((x-M0)**2 for x in m)
     best_step=None

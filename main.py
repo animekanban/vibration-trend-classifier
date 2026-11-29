@@ -125,6 +125,25 @@ def E(act,label,onset):
  if r["onset_time"] is not None and label in ("step_stable","spike_recovery"):
   r={"label":r["label"],"onset_time":H(act,r["onset_time"])}
  return r
+def D(act,groups,label,cg,bs):
+ m=[g[1] for g in groups]
+ if label=="sustained_rise":
+  post=m[cg+1:];flat=False
+  if len(post)>=3:
+   flat=M(post[-2:])-M(post[:2])<=0.03
+  if not flat:
+   so=S(act,groups,bs[1]);pl=[L(v) for t,v in act if t>=so]
+   if len(pl)>=7:
+    flat=M(pl[-5:])-M(pl[:5])<=0.03
+  if flat:
+   label="step_stable";cg=bs[1]
+ if label=="sustained_rise":
+  onset=R(act,groups,cg)
+ elif label=="spike_recovery":
+  onset=P(act,groups,cg)
+ else:
+  onset=S(act,groups,cg)
+ return label,onset
 def s(ts,vs):
  h=F(ts,vs);act=[(t,v) for t,v in zip(ts,vs) if h is None or v>=h]
  if len(act)<15 or act[-1][0]-act[0][0]<14:return {"label":"insufficient_data","onset_time":None}
@@ -170,24 +189,13 @@ def s(ts,vs):
   if sp is not None:return E(act,"spike_recovery",sp)
   if T(act):return {"label":"insufficient_data","onset_time":None}
   return {"label":"no_change","onset_time":None}
- cd.sort();_,label,cg=cd[0]
- if label=="sustained_rise":
-  post=m[cg+1:];flat=False
-  if len(post)>=3:
-   flat=M(post[-2:])-M(post[:2])<=0.03
-  if not flat:
-   so=S(act,groups,bs[1]);pl=[L(v) for t,v in act if t>=so]
-   if len(pl)>=7:
-    flat=M(pl[-5:])-M(pl[:5])<=0.03
-  if flat:
-   label="step_stable";cg=bs[1]
- if label=="sustained_rise":
-  onset=R(act,groups,cg)
- elif label=="spike_recovery":
-  onset=P(act,groups,cg)
- else:
-  onset=S(act,groups,cg)
- return E(act,label,onset)
+ cd.sort();wr=None
+ for _,lab,cgi in cd:
+  lb,on=D(act,groups,lab,cgi,bs);r=E(act,lb,on)
+  if wr is None:wr=r
+  if r["onset_time"] is not None:return r
+  if wr["label"]!="insufficient_data":break
+ return wr
 def m():
  i=os.environ.get("MAKEFUN_INPUT_DIR","/input");o=os.environ.get("MAKEFUN_OUTPUT_DIR","/output")
  os.makedirs(o,exist_ok=True)
